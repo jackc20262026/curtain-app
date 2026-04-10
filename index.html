@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>窗帘业务工作台</title>
+  <title>窗帘报价计算系统</title>
   <script src="https://cdn.bootcdn.net/ajax/libs/tailwindcss/3.4.1/tailwind.min.js"></script>
   <script defer src="https://cdn.bootcdn.net/ajax/libs/alpinejs/3.13.3/cdn.min.js"></script>
   <script src="https://cdn.bootcdn.net/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -14,218 +14,283 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="窗帘报价">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <style>[x-cloak]{display:none!important}.a4-aspect{aspect-ratio:1/1.414}@media print{@page{margin:10mm}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>
+  <style>[x-cloak]{display:none!important}</style>
 </head>
-<body class="bg-gray-100 min-h-screen" x-data="curtainApp()" x-init="init()">
+<body class="bg-gray-50 min-h-screen" x-data="curtainApp()" x-init="init()">
 
-<!-- PWA 安装条 -->
-<div id="pwa-install-bar" class="hidden fixed top-0 left-0 right-0 z-50 bg-amber-500 text-white text-sm flex items-center justify-between px-4 py-2 shadow-md">
-  <span>📲 添加到桌面，像 App 一样使用</span>
-  <div class="flex items-center gap-3">
-    <button onclick="triggerPWAInstall()" class="bg-white text-amber-600 font-semibold px-3 py-1 rounded-md text-xs">立即安装</button>
-    <button onclick="document.getElementById('pwa-install-bar').classList.add('hidden')" class="text-white/80 hover:text-white text-lg">×</button>
-  </div>
+<!-- 顶部导航 -->
+<div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between">
+  <h1 class="text-lg font-bold">🔖 窗帘报价计算系统</h1>
+  <button @click="showSettings=true" class="text-sm opacity-80">⚙️ 设置</button>
 </div>
 
-<!-- 备份提醒 -->
-<div x-show="showBackupBar" x-cloak class="fixed top-0 left-0 right-0 z-40 bg-amber-100 border-b border-amber-300 px-4 py-3">
-  <div class="flex items-center justify-between max-w-6xl mx-auto">
-    <span class="text-sm text-amber-800">💾 检测到 <span x-text="historyCount"></span> 条历史记录，建议备份</span>
-    <button @click="exportAllData()" class="text-sm text-amber-900 font-medium underline">立即导出</button>
+<!-- 主内容 -->
+<div class="max-w-md mx-auto p-4 space-y-4">
+
+  <!-- 尺寸输入 -->
+  <div class="bg-white rounded-lg shadow p-4">
+    <h2 class="text-base font-semibold text-slate-700 mb-3">📐 尺寸输入</h2>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">窗户宽度（米）</label>
+        <input type="number" step="0.01" x-model.number="windowWidth" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2 text-lg" placeholder="如：3.5">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">窗户高度（米）</label>
+        <input type="number" step="0.01" x-model.number="windowHeight" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2 text-lg" placeholder="如：2.65">
+      </div>
+    </div>
   </div>
-</div>
 
-<!-- 桌面端 -->
-<div class="hidden lg:flex h-screen">
-  <aside :class="sidebarExpanded?'w-48':'w-16'" class="bg-slate-800 text-white transition-all">
-    <div class="p-4"><button @click="sidebarExpanded=!sidebarExpanded" class="text-lg">☰</button></div>
-    <nav class="mt-4">
-      <a href="#" @click.prevent="activeTab='quote'" :class="activeTab==='quote'?'bg-slate-700':''" class="block px-4 py-3 hover:bg-slate-700"><span>📊</span><span x-show="sidebarExpanded" class="ml-3">报价单</span></a>
-      <a href="#" @click.prevent="activeTab='products'" :class="activeTab==='products'?'bg-slate-700':''" class="block px-4 py-3 hover:bg-slate-700"><span>🧵</span><span x-show="sidebarExpanded" class="ml-3">产品库</span></a>
-      <a href="#" @click.prevent="activeTab='wash'" :class="activeTab==='wash'?'bg-slate-700':''" class="block px-4 py-3 hover:bg-slate-700"><span>🏷️</span><span x-show="sidebarExpanded" class="ml-3">水洗标</span></a>
-      <a href="#" @click.prevent="activeTab='settings'" :class="activeTab==='settings'?'bg-slate-700':''" class="block px-4 py-3 hover:bg-slate-700"><span>⚙️</span><span x-show="sidebarExpanded" class="ml-3">设置</span></a>
-    </nav>
-  </aside>
-
-  <main class="flex-1 flex overflow-hidden">
-    <div class="w-[400px] bg-white border-r border-gray-200 overflow-y-auto p-6">
-      <h1 class="text-2xl font-bold text-slate-800 mb-6">窗帘报价</h1>
-      
-      <div class="mb-6">
-        <label class="block text-sm font-medium text-gray-700 mb-2">店铺</label>
-        <select x-model="currentStore" @change="onStoreChange()" class="w-full border rounded-md px-3 py-2">
-          <option value="kingcasa">king casa 窗帘美学</option>
-          <option value="cityspace">城市空间窗帘</option>
+  <!-- 布帘参数 -->
+  <div class="bg-white rounded-lg shadow p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-base font-semibold text-slate-700">🧵 布帘参数</h2>
+      <label class="flex items-center text-sm">
+        <input type="checkbox" x-model="hasFabric" @change="calculate()" class="mr-2">启用
+      </label>
+    </div>
+    <div x-show="hasFabric" class="space-y-3">
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">褶皱倍数</label>
+        <select x-model.number="fabricFold" @change="calculate()" class="w-full border rounded-md px-3 py-2">
+          <option value="1.5">1.5 倍</option>
+          <option value="1.8">1.8 倍</option>
+          <option value="2.0" selected>2.0 倍</option>
+          <option value="2.2">2.2 倍</option>
+          <option value="2.5">2.5 倍</option>
+          <option value="3.0">3.0 倍</option>
         </select>
       </div>
-
-      <section class="mb-6">
-        <h2 class="text-lg font-semibold text-slate-700 mb-3">📋 客户信息</h2>
-        <div class="space-y-3">
-          <input type="text" x-model="customer.name" placeholder="客户姓名 *" class="w-full border rounded-md px-3 py-2">
-          <input type="tel" x-model="customer.phone" placeholder="电话" class="w-full border rounded-md px-3 py-2">
-          <input type="text" x-model="customer.address" placeholder="地址" class="w-full border rounded-md px-3 py-2">
-          <input type="text" x-model="customer.room" placeholder="房间" class="w-full border rounded-md px-3 py-2">
-          <input type="date" x-model="customer.date" class="w-full border rounded-md px-3 py-2">
-          <textarea x-model="customer.remark" placeholder="内部备注" class="w-full border rounded-md px-3 py-2" rows="2"></textarea>
-        </div>
-      </section>
-
-      <section class="mb-6">
-        <h2 class="text-lg font-semibold text-slate-700 mb-3">🪟 窗户配置</h2>
-        <template x-for="(win,i) in windows" :key="win.id">
-          <div class="border rounded-lg p-4 mb-4 bg-gray-50">
-            <div class="flex justify-between items-center mb-3">
-              <input type="text" x-model="win.roomName" :placeholder="'窗户 #'+(i+1)" class="font-medium border-b outline-none">
-              <button @click="removeWindow(i)" class="text-red-500 text-sm">删除</button>
-            </div>
-            <div class="mb-3">
-              <label class="block text-sm font-medium text-gray-700 mb-2">布帘</label>
-              <input type="text" x-model="win.fabricName" list="fabric-history" placeholder="面料名称" class="w-full border rounded-md px-3 py-2 mb-2">
-              <div class="grid grid-cols-2 gap-2 mb-2">
-                <input type="text" x-model="win.windowWidth" @blur="parseDimension(win,'width')" placeholder="窗宽" class="border rounded-md px-3 py-2">
-                <input type="text" x-model="win.windowHeight" @blur="parseDimension(win,'height')" placeholder="窗高" class="border rounded-md px-3 py-2">
-              </div>
-              <select x-model="win.foldMultiplier" class="w-full border rounded-md px-3 py-2 mb-2">
-                <option value="1.5">1.5 倍</option><option value="1.8">1.8 倍</option><option value="2.0">2.0 倍</option>
-                <option value="2.2">2.2 倍</option><option value="2.5">2.5 倍</option><option value="3.0">3.0 倍</option>
-              </select>
-              <select x-model="win.process" class="w-full border rounded-md px-3 py-2 mb-2">
-                <option value="平边">平边</option><option value="加铅线">加铅线</option><option value="插旗">插旗</option><option value="双面贴衬">双面贴衬</option>
-              </select>
-              <select x-model="win.split" class="w-full border rounded-md px-3 py-2">
-                <option value="整幅">整幅</option><option value="对开">对开</option><option value="三开">三开</option>
-              </select>
-            </div>
-            <div class="mb-3">
-              <label class="flex items-center"><input type="checkbox" x-model="win.hasSheer" class="mr-2"><span class="text-sm font-medium">纱帘</span></label>
-              <div x-show="win.hasSheer" class="mt-2"><input type="text" x-model="win.sheerName" placeholder="纱帘" class="w-full border rounded-md px-3 py-2"></div>
-            </div>
-            <div class="mb-3">
-              <label class="block text-sm font-medium text-gray-700 mb-2">轨道</label>
-              <input type="text" x-model="win.trackName" placeholder="名称" class="w-full border rounded-md px-3 py-2 mb-2">
-              <input type="number" x-model="win.trackPrice" placeholder="单价" class="w-full border rounded-md px-3 py-2">
-            </div>
-            <div class="mb-3">
-              <label class="block text-sm font-medium text-gray-700 mb-2">附加项</label>
-              <template x-for="extra in win.extras" :key="extra.name">
-                <label class="flex items-center mb-1"><input type="checkbox" x-model="extra.checked" class="mr-2"><span class="text-sm" x-text="extra.name+' ¥'+extra.price"></span></label>
-              </template>
-            </div>
-            <div class="text-right text-sm font-medium">小计：¥<span x-text="calcWindowSubtotal(win)"></span></div>
-          </div>
-        </template>
-        <button @click="addWindow()" class="w-full border-2 border-dashed rounded-lg py-3 text-gray-500 hover:border-amber-500">+ 添加窗户</button>
-        <datalist id="fabric-history">
-          <template x-for="item in fabricHistory" :key="item.name"><option :value="item.name"></option></template>
-        </datalist>
-      </section>
-
-      <section class="mb-6">
-        <h2 class="text-lg font-semibold text-slate-700 mb-3">🏷️ 氛围</h2>
-        <div class="flex flex-wrap gap-2">
-          <template x-for="tag in moodTags" :key="tag">
-            <button @click="moodTag=moodTag===tag?'':tag" :class="moodTag===tag?'bg-amber-500 text-white':'bg-gray-200'" class="px-3 py-1 rounded-full text-sm" x-text="tag"></button>
-          </template>
-        </div>
-      </section>
-
-      <div class="flex gap-3">
-        <button @click="saveQuote()" class="flex-1 bg-amber-500 text-white py-3 rounded-lg font-semibold">💾 保存</button>
-        <button @click="clearForm()" class="px-6 py-3 border rounded-lg">清空</button>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">布料单价（元/米）</label>
+        <input type="number" step="0.01" x-model.number="fabricPrice" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2" placeholder="如：135">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">辅料单价（元/米）</label>
+        <input type="number" step="0.01" x-model.number="fabricAccessoryPrice" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2" placeholder="如：10">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">轨道单价（元/米）</label>
+        <input type="number" step="0.01" x-model.number="fabricTrackPrice" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2" placeholder="如：30">
       </div>
     </div>
+  </div>
 
-    <div class="flex-1 bg-gray-100 p-8 overflow-y-auto">
-      <div class="flex gap-3 mb-4">
-        <label class="flex items-center text-sm"><input type="checkbox" x-model="clientView" class="mr-2">👁️ 客户视角</label>
-        <label class="flex items-center text-sm"><input type="checkbox" x-model="priceMode" class="mr-2">🏷️ 总价模式</label>
+  <!-- 纱帘参数 -->
+  <div class="bg-white rounded-lg shadow p-4">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-base font-semibold text-slate-700">🧶 纱帘参数</h2>
+      <label class="flex items-center text-sm">
+        <input type="checkbox" x-model="hasSheer" @change="calculate()" class="mr-2">启用
+      </label>
+    </div>
+    <div x-show="hasSheer" class="space-y-3">
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">褶皱倍数</label>
+        <select x-model.number="sheerFold" @change="calculate()" class="w-full border rounded-md px-3 py-2">
+          <option value="1.5">1.5 倍</option>
+          <option value="1.8">1.8 倍</option>
+          <option value="2.0" selected>2.0 倍</option>
+          <option value="2.2">2.2 倍</option>
+          <option value="2.5">2.5 倍</option>
+          <option value="3.0">3.0 倍</option>
+        </select>
       </div>
-      <div id="quote-card" class="a4-aspect bg-white rounded-lg shadow-lg mx-auto p-5" style="max-width:595px">
-        <div class="border-b border-gray-200 pb-3 mb-3">
-          <div class="flex items-center gap-3">
-            <img x-show="getStoreConfig().logo" :src="getStoreConfig().logo" class="w-12 h-12 object-contain">
-            <div><h2 class="text-xl font-bold" x-text="getStoreConfig().name"></h2><p class="text-sm text-gray-500" x-text="getStoreConfig().phone"></p></div>
-          </div>
-        </div>
-        <div x-show="moodTag&&moodTexts[moodTag]" class="mb-4 p-3 bg-amber-50 rounded"><p class="text-sm text-amber-800 italic" x-text="moodTexts[moodTag]"></p></div>
-        <div class="mb-4 text-sm">
-          <p><strong>客户：</strong><span x-text="customer.name"></span></p>
-          <p x-show="customer.phone"><strong>电话：</strong><span x-text="customer.phone"></span></p>
-          <p x-show="customer.address"><strong>地址：</strong><span x-text="customer.address"></span></p>
-        </div>
-        <div class="space-y-4">
-          <template x-for="win in windows" :key="win.id">
-            <div class="border-t pt-3">
-              <h3 class="font-semibold" x-text="win.roomName||'窗户'"></h3>
-              <div class="text-sm mt-1">
-                <div class="flex justify-between"><span>布帘</span><span>¥<span x-text="calcFabricAmount(win)"></span></span></div>
-                <div x-show="!priceMode" class="text-xs text-gray-500">
-                  <span x-text="win.fabricName||'未选'"></span>
-                  <span x-show="win.fabricType"> · <span x-text="win.fabricType"></span></span>
-                  <span x-show="!clientView"> · 用料<span x-text="win.fabricQty"></span>m</span>
-                </div>
-              </div>
-              <div x-show="win.hasSheer" class="text-sm mt-1">
-                <div class="flex justify-between"><span>纱帘</span><span>¥<span x-text="calcSheerAmount(win)"></span></span></div>
-              </div>
-              <div x-show="win.trackName" class="text-sm mt-1">
-                <div class="flex justify-between"><span>轨道</span><span>¥<span x-text="calcTrackAmount(win)"></span></span></div>
-              </div>
-              <div x-show="win.extras.some(e=>e.checked)" class="text-sm mt-1">
-                <div class="flex justify-between"><span>附加项</span><span>¥<span x-text="calcExtrasAmount(win)"></span></span></div>
-              </div>
-            </div>
-          </template>
-        </div>
-        <div class="border-t border-gray-200 mt-4 pt-3 text-right">
-          <div class="text-2xl font-bold text-slate-800">总计：¥<span x-text="calcTotal()"></span></div>
-        </div>
-        <div x-show="!clientView&&customer.remark" class="mt-4 pt-3 border-t text-sm">
-          <strong>备注：</strong><span x-text="customer.remark"></span>
-        </div>
-        <div class="mt-auto pt-4 text-center text-xs text-gray-400" x-text="getStoreConfig().watermarkText+' · '+new Date().toLocaleDateString()"></div>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">纱料单价（元/米）</label>
+        <input type="number" step="0.01" x-model.number="sheerPrice" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2" placeholder="如：68">
       </div>
-      <div class="flex justify-center gap-3 mt-6">
-        <button @click="exportImage()" class="px-4 py-2 bg-slate-700 text-white rounded">🖼️ 导出图片</button>
-        <button @click="window.print()" class="px-4 py-2 border rounded">🖨️ 打印</button>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">辅料单价（元/米）</label>
+        <input type="number" step="0.01" x-model.number="sheerAccessoryPrice" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2" placeholder="如：8">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">轨道单价（元/米）</label>
+        <input type="number" step="0.01" x-model.number="sheerTrackPrice" @input="calculate()" 
+          class="w-full border rounded-md px-3 py-2" placeholder="如：25">
       </div>
     </div>
-  </main>
+  </div>
+
+  <!-- 计算结果 -->
+  <div class="bg-gradient-to-br from-amber-500 to-orange-500 rounded-lg shadow p-4 text-white">
+    <h2 class="text-base font-semibold mb-3">📊 计算结果（实时更新）</h2>
+    <div class="space-y-2 text-sm">
+      <div x-show="hasFabric" class="flex justify-between">
+        <span>🧵 布帘小计</span>
+        <span class="font-semibold">¥<span x-text="fabricSubtotal.toFixed(2)"></span></span>
+      </div>
+      <div x-show="hasSheer" class="flex justify-between">
+        <span>🧶 纱帘小计</span>
+        <span class="font-semibold">¥<span x-text="sheerSubtotal.toFixed(2)"></span></span>
+      </div>
+      <div class="border-t border-white/30 pt-2 mt-2 flex justify-between text-lg">
+        <span class="font-bold">💰 合计总价</span>
+        <span class="font-bold">¥<span x-text="totalAmount.toFixed(2)"></span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 生成报价单按钮 -->
+  <button @click="generateQuoteImage()" class="w-full bg-slate-800 text-white py-4 rounded-lg font-semibold text-lg shadow hover:bg-slate-700">
+    📸 生成报价单图片
+  </button>
+
+</div>
+
+<!-- 设置弹窗 -->
+<div x-show="showSettings" x-cloak class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @click.self="showSettings=false">
+  <div class="bg-white rounded-lg p-6 max-w-sm w-full">
+    <h2 class="text-lg font-bold mb-4">⚙️ 店铺设置</h2>
+    <div class="space-y-3">
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">店铺名称</label>
+        <input type="text" x-model="settings.shopName" class="w-full border rounded-md px-3 py-2">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">联系电话</label>
+        <input type="tel" x-model="settings.phone" class="w-full border rounded-md px-3 py-2">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-600 mb-1">门店地址</label>
+        <input type="text" x-model="settings.address" class="w-full border rounded-md px-3 py-2">
+      </div>
+    </div>
+    <div class="flex gap-3 mt-6">
+      <button @click="saveSettings()" class="flex-1 bg-slate-800 text-white py-2 rounded">保存</button>
+      <button @click="showSettings=false" class="flex-1 border py-2 rounded">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 报价单预览弹窗 -->
+<div x-show="showPreview" x-cloak class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @click.self="showPreview=false">
+  <div class="bg-white rounded-lg p-4 max-w-sm w-full">
+    <div id="quote-card" class="border rounded-lg p-4 bg-white">
+      <div class="text-center border-b pb-3 mb-3">
+        <h3 class="text-lg font-bold" x-text="settings.shopName"></h3>
+        <p class="text-xs text-gray-500">专业定制 · 品质保证 · 诚信服务</p>
+      </div>
+      <div class="text-center mb-3">
+        <h4 class="font-semibold">窗帘报价单</h4>
+        <p class="text-xs text-gray-400" x-text="today"></p>
+      </div>
+      <div class="text-sm space-y-2">
+        <p class="font-medium">📏 尺寸：宽 <span x-text="windowWidth"></span> 米 × 高 <span x-text="windowHeight"></span> 米</p>
+        <div x-show="hasFabric" class="border-t pt-2">
+          <p class="font-medium text-slate-700">🧵 布帘明细</p>
+          <p class="text-xs text-gray-600 ml-2">用布米数：<span x-text="(windowWidth*fabricFold).toFixed(2)"></span> 米 (<span x-text="fabricFold"></span>倍)</p>
+          <p class="text-xs text-gray-600 ml-2">布料费用：<span x-text="windowWidth"></span>×<span x-text="fabricFold"></span>×<span x-text="fabricPrice"></span> = ¥<span x-text="(windowWidth*fabricFold*fabricPrice).toFixed(2)"></span></p>
+          <p class="text-xs text-gray-600 ml-2" x-show="fabricAccessoryPrice">辅料费用：¥<span x-text="((windowWidth*fabricFold)*fabricAccessoryPrice).toFixed(2)"></span></p>
+          <p class="text-xs text-gray-600 ml-2" x-show="fabricTrackPrice">轨道费用：¥<span x-text="(windowWidth*fabricTrackPrice).toFixed(2)"></span></p>
+          <p class="text-sm font-semibold mt-1">布帘小计：¥<span x-text="fabricSubtotal.toFixed(2)"></span></p>
+        </div>
+        <div x-show="hasSheer" class="border-t pt-2">
+          <p class="font-medium text-slate-700">🧶 纱帘明细</p>
+          <p class="text-xs text-gray-600 ml-2">用纱米数：<span x-text="(windowWidth*sheerFold).toFixed(2)"></span> 米 (<span x-text="sheerFold"></span>倍)</p>
+          <p class="text-xs text-gray-600 ml-2">纱料费用：<span x-text="windowWidth"></span>×<span x-text="sheerFold"></span>×<span x-text="sheerPrice"></span> = ¥<span x-text="(windowWidth*sheerFold*sheerPrice).toFixed(2)"></span></p>
+          <p class="text-xs text-gray-600 ml-2" x-show="sheerAccessoryPrice">辅料费用：¥<span x-text="((windowWidth*sheerFold)*sheerAccessoryPrice).toFixed(2)"></span></p>
+          <p class="text-xs text-gray-600 ml-2" x-show="sheerTrackPrice">轨道费用：¥<span x-text="(windowWidth*sheerTrackPrice).toFixed(2)"></span></p>
+          <p class="text-sm font-semibold mt-1">纱帘小计：¥<span x-text="sheerSubtotal.toFixed(2)"></span></p>
+        </div>
+        <div class="border-t pt-2 mt-2 text-center">
+          <p class="text-lg font-bold">💰 合计金额</p>
+          <p class="text-2xl font-bold text-amber-600">¥<span x-text="totalAmount.toFixed(2)"></span></p>
+        </div>
+      </div>
+      <div class="border-t mt-3 pt-3 text-xs text-gray-500 text-center">
+        <p>联系方式：<span x-text="settings.phone"></span></p>
+        <p x-show="settings.address">门店地址：<span x-text="settings.address"></span></p>
+        <p class="mt-1">感谢您的信任，期待为您服务！</p>
+      </div>
+    </div>
+    <div class="flex gap-3 mt-4">
+      <button @click="downloadImage()" class="flex-1 bg-slate-800 text-white py-2 rounded">💾 保存图片</button>
+      <button @click="showPreview=false" class="flex-1 border py-2 rounded">关闭</button>
+    </div>
+  </div>
 </div>
 
 <script>
-let deferredPrompt=null;
-function triggerPWAInstall(){if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt.userChoice.then(c=>{if(c.outcome==='accepted')document.getElementById('pwa-install-bar')?.classList.add('hidden');deferredPrompt=null;});}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('pwa-install-bar')?.classList.remove('hidden');});
-window.addEventListener('appinstalled',()=>{document.getElementById('pwa-install-bar')?.classList.add('hidden');deferredPrompt=null;});
-if('serviceWorker'in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>console.log('[PWA] SW 注册成功',r.scope)).catch(e=>console.warn('[PWA] SW 注册失败',e));});}
-function curtainApp(){return{
-sidebarExpanded:false,activeTab:'quote',currentStore:'kingcasa',clientView:false,priceMode:false,showBackupBar:false,historyCount:0,
-customer:{name:'',phone:'',address:'',room:'',date:'',remark:''},windows:[],moodTag:'',
-moodTags:['法式慵懒','极简主义','复古南洋','自然原木'],
-moodTexts:{'法式慵懒':'下午三点的阳光，值得被温柔收藏。','极简主义':'少即是多，让光线自己说话。','复古南洋':'热带的风穿过藤蔓，落在旧时光里。','自然原木':'把森林的呼吸，织进每一寸布料。'},
-fabricHistory:[],products:[],history:[],
-settings:{lastStoreKey:'kingcasa',stores:{kingcasa:{name:'king casa 窗帘美学',phone:'',address:'',primaryColor:'#1E293B',accentColor:'#D97706',watermarkText:'king casa 窗帘美学',logo:''},cityspace:{name:'城市空间窗帘',phone:'',address:'',primaryColor:'#0F172A',accentColor:'#059669',watermarkText:'城市空间窗帘',logo:''}}},
-init(){this.loadAll();this.checkBackup();if(this.windows.length===0)this.addWindow();},
-loadAll(){try{const p=localStorage.getItem('curtain_products');if(p)this.products=JSON.parse(p);const h=localStorage.getItem('curtain_history');if(h)this.history=JSON.parse(h);const s=localStorage.getItem('curtain_settings');if(s)this.settings=JSON.parse(s);this.currentStore=this.settings.lastStoreKey||'kingcasa';this.buildFabricHistory();}catch(e){console.warn('加载失败',e);}},
-buildFabricHistory(){const map={};this.history.forEach(q=>{if(q.windows)q.windows.forEach(w=>{if(w.fabricName){if(!map[w.fabricName])map[w.fabricName]={name:w.fabricName,price:w.fabricPrice||0,count:0};map[w.fabricName].count++;}})});this.fabricHistory=Object.values(map).sort((a,b)=>b.count-a.count).slice(0,20);},
-getStoreConfig(){return this.settings.stores[this.currentStore]||this.settings.stores.kingcasa;},
-onStoreChange(){this.settings.lastStoreKey=this.currentStore;localStorage.setItem('curtain_settings',JSON.stringify(this.settings));},
-addWindow(){this.windows.push({id:'w_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),roomName:'',fabricName:'',fabricPrice:0,fabricType:'定高',fabricWidth:280,windowWidth:'',windowHeight:'',foldMultiplier:'2.0',process:'平边',split:'对开',fabricQty:0,fabricPieces:0,hasSheer:false,sheerName:'',sheerPrice:0,sheerQty:0,trackName:'',trackPrice:0,trackLength:0,extras:[{name:'绑带',checked:false,price:15},{name:'花边',checked:false,price:8},{name:'罗马圈',checked:false,price:12},{name:'韩褶带',checked:false,price:5},{name:'里布',checked:false,price:25}]});},
-removeWindow(i){if(this.windows.length>1)this.windows.splice(i,1);else alert('至少保留一个窗户');},
-parseDimension(win,type){const input=type==='width'?win.windowWidth:win.windowHeight;if(!input)return;const s=input.trim().toLowerCase();let cm=null;if(/^[\d.]+ 米$/.test(s))cm=Math.round(parseFloat(s)*100);else if(/^[\d.]+(厘米|cm| 公分)$/.test(s))cm=Math.round(parseFloat(s));else if(/^[\d.]+ 尺$/.test(s))cm=Math.round(parseFloat(s)*100/3);else if(/^[\d.]+$/.test(s))cm=Math.round(parseFloat(s));if(cm!==null){if(type==='width')win.windowWidth=cm;else win.windowHeight=cm;}},
-calcFabricAmount(win){if(!win.fabricName||!win.windowWidth||!win.windowHeight)return 0;const W=parseFloat(win.windowWidth)||0,H=parseFloat(win.windowHeight)||0,fold=parseFloat(win.foldMultiplier)||2;let qty=0;if(win.fabricType==='定高')qty=W*fold/100;else{const totalW=W*fold,pieces=Math.ceil(totalW/(win.fabricWidth||280));qty=pieces*H/100;}win.fabricQty=qty.toFixed(2);return(qty*(win.fabricPrice||0)).toFixed(0);},
-calcSheerAmount(win){if(!win.hasSheer||!win.sheerName)return 0;return this.calcFabricAmount(win);},
-calcTrackAmount(win){if(!win.trackName||!win.trackPrice)return 0;return((parseFloat(win.windowWidth)||0)*(win.trackPrice||0)).toFixed(0);},
-calcExtrasAmount(win){return win.extras.filter(e=>e.checked).reduce((sum,e)=>sum+e.price,0);},
-calcWindowSubtotal(win){let sum=parseFloat(this.calcFabricAmount(win))||0;if(win.hasSheer)sum+=parseFloat(this.calcSheerAmount(win))||0;sum+=parseFloat(this.calcTrackAmount(win))||0;sum+=this.calcExtrasAmount(win);return sum.toFixed(0);},
-calcTotal(){return this.windows.reduce((sum,w)=>sum+parseFloat(this.calcWindowSubtotal(w)),0).toFixed(0);},
-saveQuote(){if(!this.customer.name){alert('请填写客户姓名');return;}const quote={id:'q_'+Date.now(),storeKey:this.currentStore,customer:{...this.customer},windows:this.windows.map(w=>({...w})),moodTag:this.moodTag,totalAmount:this.calcTotal(),createdAt:new Date().toISOString()};this.history.unshift(quote);localStorage.setItem('curtain_history',JSON.stringify(this.history));this.buildFabricHistory();alert('报价已保存');},
-clearForm(){if(confirm('确定清空表单？')){this.customer={name:'',phone:'',address:'',room:'',date:'',remark:''};this.windows=[];this.addWindow();this.moodTag='';}},
-checkBackup(){this.historyCount=this.history.length;if(this.historyCount>30)this.showBackupBar=true;},
-exportAllData(){const data={version:'2.4',exportedAt:new Date().toISOString(),settings:this.settings,products:this.products,history:this.history};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='curtain_backup_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);this.showBackupBar=false;alert('数据已导出');},
-exportImage(){const card=document.getElementById('quote-card');html2canvas(card,{scale:2}).then(canvas=>{const link=document.createElement('a');link.download='报价单_'+(this.customer.name||'未命名')+'_'+new Date().toISOString().slice(0,10)+'.png';link.href=canvas.toDataURL('image/png');link.click();});}}}
+function curtainApp(){
+  return {
+    windowWidth: null,
+    windowHeight: null,
+    hasFabric: true,
+    fabricFold: 2.0,
+    fabricPrice: null,
+    fabricAccessoryPrice: null,
+    fabricTrackPrice: null,
+    hasSheer: false,
+    sheerFold: 2.0,
+    sheerPrice: null,
+    sheerAccessoryPrice: null,
+    sheerTrackPrice: null,
+    fabricSubtotal: 0,
+    sheerSubtotal: 0,
+    totalAmount: 0,
+    showSettings: false,
+    showPreview: false,
+    today: '',
+    settings: {shopName:'XX 窗帘布艺', phone:'138-XXXX-XXXX', address:'XX 市 XX 路 XX 号'},
+    
+    init(){
+      this.today = new Date().toLocaleDateString('zh-CN');
+      this.loadSettings();
+      this.calculate();
+    },
+    loadSettings(){
+      const s = localStorage.getItem('curtain_settings');
+      if(s) this.settings = JSON.parse(s);
+    },
+    saveSettings(){
+      localStorage.setItem('curtain_settings', JSON.stringify(this.settings));
+      this.showSettings = false;
+    },
+    calculate(){
+      // 布帘计算
+      if(this.hasFabric && this.windowWidth && this.fabricPrice){
+        const fabricAmount = this.windowWidth * this.fabricFold * this.fabricPrice;
+        const fabricAccessory = (this.windowWidth * this.fabricFold) * (this.fabricAccessoryPrice || 0);
+        const fabricTrack = this.windowWidth * (this.fabricTrackPrice || 0);
+        this.fabricSubtotal = fabricAmount + fabricAccessory + fabricTrack;
+      }else{
+        this.fabricSubtotal = 0;
+      }
+      // 纱帘计算
+      if(this.hasSheer && this.windowWidth && this.sheerPrice){
+        const sheerAmount = this.windowWidth * this.sheerFold * this.sheerPrice;
+        const sheerAccessory = (this.windowWidth * this.sheerFold) * (this.sheerAccessoryPrice || 0);
+        const sheerTrack = this.windowWidth * (this.sheerTrackPrice || 0);
+        this.sheerSubtotal = sheerAmount + sheerAccessory + sheerTrack;
+      }else{
+        this.sheerSubtotal = 0;
+      }
+      this.totalAmount = this.fabricSubtotal + this.sheerSubtotal;
+    },
+    generateQuoteImage(){
+      if(!this.windowWidth){ alert('请输入窗户宽度'); return; }
+      this.showPreview = true;
+    },
+    downloadImage(){
+      const card = document.getElementById('quote-card');
+      html2canvas(card, {scale:2}).then(canvas=>{
+        const link = document.createElement('a');
+        link.download = '窗帘报价_'+new Date().toISOString().slice(0,10)+'.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+    }
+  }
+}
 </script>
 </body>
 </html>
